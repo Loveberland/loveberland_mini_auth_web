@@ -1,0 +1,20 @@
+{
+  "name": "loveberland_mini_auth_web",
+  "version": "1.0.0",
+  "private": "true",
+  "license": "ISC",
+  "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "clean": "tsc -b --clean",
+    "dev:types": "tsc -b --watch",
+    "dev:server": "node --watch src/server/main.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.10",
+    "typescript": "^7.0.2"
+  }
+}
