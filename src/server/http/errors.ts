@@ -1,15 +1,20 @@
-import type { ErrorCode } from "../../shared/api.ts";
+import type { ErrorCode, FieldErrors } from "../../shared/api.ts";
+
+export type HttpErrorExtra = {
+    readonly headers?: Readonly<Record<string, string>>;
+    readonly fields?: FieldErrors;
+};
 
 export class HttpError extends Error {
     readonly status: number;
     readonly code: ErrorCode;
-    readonly headers: Readonly<Record<string, string>>;
+    readonly extra: HttpErrorExtra;
 
-    constructor(status: number, code: ErrorCode, message: string, headers: Record<string, string> = {}) {
+    constructor(status: number, code: ErrorCode, message: string, extra: HttpErrorExtra = {}) {
         super(message);
         this.name = "HttpError";
         this.status = status;
         this.code = code;
-        this.headers = headers;
+        this.extra = extra;
     }
-}
+};

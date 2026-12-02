@@ -4,17 +4,36 @@ export type ErrorCode =
     | "empty_body"
     | "unsupported_media_type"
     | "payload_too_large"
+    | "validation_failed"
+    | "username_taken"
     | "not_found"
     | "method_not_allowed"
     | "internal";
+
+export type FieldErrors = Readonly<Partial<Record<string, string>>>;
 
 export type ErrorResponse = {
     error: {
         code: ErrorCode;
         message: string;
+        fields?: FieldErrors;
     };
 };
 
 export type HealthResponse =
     | { status: "ok" ; db: "up" }
     | { status: "unavailable"; db: "down" };
+
+export type PublicUser = {
+    id: string;
+    username: string;
+};
+
+export type RegisterRequest = {
+    username: string;
+    password: string;
+};
+
+export type RegisterResponse = {
+    user: PublicUser;
+};
