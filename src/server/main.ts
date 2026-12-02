@@ -1,10 +1,42 @@
-import { MIN_PASSWORD_LENGTH, checkPassword } from "../shared/validation.ts";
-import type { RegisterRequest } from "../shared/validation.ts";
+import * as http from "node:http";
+import { config } from "./config.ts";
+import { createPool, ping } from "./db/pool.ts";
+import { Router } from "./http/router.ts";
+import { register as registerHealth } from "./routes/health.ts";
 
-const sample: RegisterRequest = {
-    username: "alice",
-    password: "short",
-};
+const pool = createPool(config.db);
+const target = `${config.db.user}@${config.db.host}:${config.db.port}/${config.db.database}`;
 
-console.log(`minimum password length: ${MIN_PASSWORD_LENGTH}`);
-console.log(`check "${sample.password}": ${checkPassword(sample.password) ?? "ok"}`);
+try {
+    await ping(pool);
+} catch (err) {
+    const reason = err instanceof Error ? err.message : String(err);
+    console.error(`cannot reach postgres as ${target}: ${reason}`);
+    await pool.end();
+    process.exit(1);
+}
+console.log(`connected to Postgres as ${target}`);
+
+const router = new Router();
+registerHealth(router, pool);
+
+const server = http.createServer({
+    headersTimeout: 10_000,
+    requestTimeout: 30_000,
+    keepAliveTimeout: 5_000,
+    connectionsCheckingInterval: 1_000,
+}, (req, res) => {
+    void router.handle(req, res);
+});
+
+server.on("error", (err) => {
+    console.error("server error:", err.message);
+    process.exit(1);
+});
+
+server.listen(config.httpPort, config.httpHost, () => {
+    const address = server.address();
+    if (address !== null && typeof address === "object") {
+        console.log(`listening on ${address.family} ${address.address} port ${address.port}`);
+    }
+});

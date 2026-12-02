@@ -1,0 +1,75 @@
+import type * as http from "node:http";
+import { HttpError } from "./errors.ts";
+import { sendError } from "./response.ts";
+
+export type Handler = (req: http.IncomingMessage, res: http.ServerResponse) => void | Promise<void>;
+
+export class Router {
+    readonly #routes = new Map<string, Map<string, Handler>>();
+
+    add(method: string, path: string, handler: Handler) {
+        let methods = this.#routes.get(path);
+        if (methods === undefined) {
+            methods = new Map();
+            this.#routes.set(path, methods);
+        }
+
+        methods.set(method, handler);
+    }
+
+    async handle(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+        try {
+            const handler = this.#find(req);
+            await handler(req, res);
+            if (!res.headersSent) {
+                throw new Error("handler returned without sending a response");
+            }
+        } catch (err) {
+            this.#fail(req, res, err);
+        }
+    }
+
+    #find(req: http.IncomingMessage): Handler {
+        let path: string;
+        try {
+            path = new URL(req.url ?? "/", "http://placeholder").pathname;
+        } catch {
+            throw new HttpError(400, "bad_request", "malformed request target");
+        }
+        
+        const methods = this.#routes.get(path);
+        if (methods === undefined) {
+            throw new HttpError(404, "not_found", "no such endpoint");
+        }
+
+        const handler = methods.get(req.method ?? "");
+        if (handler === undefined) {
+            const allow = [...methods.keys()].join(", ");
+            throw new HttpError(405, "method_not_allowed", `allowed methods: ${allow}`, { Allow: allow });
+        }
+
+        return handler;
+    }
+
+    #fail(req: http.IncomingMessage, res: http.ServerResponse, err: unknown): void {
+        if (res.destroyed) {
+            return;
+        }
+
+        if (err instanceof HttpError) {
+            if (!res.headersSent) {
+                sendError(res, err.status, err.code, err.message, err.headers);
+            }
+
+            return;
+        }
+
+        console.error(`${req.method} ${req.url} failed:`, err);
+        if (res.headersSent) {
+            res.destroy();
+            return;
+        }
+
+        sendError(res, 500, "internal", "internal server error");
+    }
+}

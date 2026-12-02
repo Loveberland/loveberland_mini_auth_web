@@ -11,10 +11,20 @@
     "build": "tsc -b",
     "clean": "tsc -b --clean",
     "dev:types": "tsc -b --watch",
-    "dev:server": "node --watch src/server/main.ts"
+    "dev:server": "node --env-file=.env --watch src/server/main.ts",
+    "start": "node --env-file=.env dist/server/main.js",
+    "db:up": "docker compose up -d --wait",
+    "db:down": "docker compose down",
+    "db:reset": "docker compose down -v && docker compose up -d --wait",
+    "db:psql": "docker compose exec db psql",
+    "db:logs": "docker compose log -f db"
   },
   "devDependencies": {
     "@types/node": "^26.6.10",
+    "@types/pg": "^8.23.1",
     "typescript": "^7.0.2"
+  },
+  "dependencies": {
+    "pg": "^8.23.1"
   }
 }
