@@ -10,6 +10,7 @@ export type Config = {
     readonly httpHost: string;
     readonly httpPort: number;
     readonly db: DbConfig;
+    readonly session: SessionConfig;
 };
 
 function required(name: string): string {
@@ -54,4 +55,31 @@ export const config: Config = Object.freeze({
     httpHost: required("HTTP_HOST"),
     httpPort: port("HTTP_PORT"),
     db: db(),
+    session: session(),
 });
+
+export type SessionConfig = {
+    readonly cookieName: string;
+    readonly cookieSecure: boolean;
+};
+
+function session(): SessionConfig {
+    const cookieSecure = flag("COOKIE_SECURE");
+
+    return Object.freeze({
+        cookieName: cookieSecure ? "__Host-sid" : "sid",
+        cookieSecure,
+    });
+}
+
+function flag(name: string): boolean {
+    const raw = required(name);
+    if (raw === "true") {
+        return true;
+    }
+    if (raw === "false") {
+        return false;
+    }
+
+    throw new Error(`config: ${name} must be "true" or "false", got "${raw}"`);
+}

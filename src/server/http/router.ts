@@ -73,3 +73,20 @@ export class Router {
         sendError(res, 500, "internal", "internal server error");
     }
 }
+
+function describe(err: unknown): string {
+    if (!(err instanceof Error)) {
+        return String(err);
+    }
+
+    const fields = err as Error & { code?: unknown; constraint?: unknown; table?: unknown };
+    let line = `${err.name}: ${err.message}`;
+    for (const key of ["code", "constraint", "table"] as const) {
+        if (fields[key] !== undefined) {
+            line += ` ${key}=${String(fields[key])}`;
+        }
+    }
+
+    const frames = err.stack?.split("\n").slice(1).join("\n") ?? "";
+    return frames === "" ? line : `${line}\n${frames}`;
+}

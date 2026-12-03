@@ -3,6 +3,7 @@ import { config } from "./config.ts";
 import { createPool, ping } from "./db/pool.ts";
 import { Router } from "./http/router.ts";
 import { register as registerHealth } from "./routes/health.ts";
+import { register as registerAuth } from "./routes/auth.ts";
 
 const pool = createPool(config.db);
 const target = `${config.db.user}@${config.db.host}:${config.db.port}/${config.db.database}`;
@@ -40,3 +41,5 @@ server.listen(config.httpPort, config.httpHost, () => {
         console.log(`listening on ${address.family} ${address.address} port ${address.port}`);
     }
 });
+
+registerAuth(router, pool);
