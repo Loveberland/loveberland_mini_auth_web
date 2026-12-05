@@ -11,6 +11,7 @@ export type Config = {
     readonly httpPort: number;
     readonly db: DbConfig;
     readonly session: SessionConfig;
+    readonly allowedOrigins: readonly string[];
 };
 
 function required(name: string): string {

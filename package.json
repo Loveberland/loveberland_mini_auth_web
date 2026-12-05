@@ -1,7 +1,7 @@
 {
   "name": "loveberland_mini_auth_web",
   "version": "1.0.0",
-  "private": "true",
+  "private": true,
   "license": "ISC",
   "type": "module",
   "engines": {
@@ -17,7 +17,7 @@
     "db:down": "docker compose down",
     "db:reset": "docker compose down -v && docker compose up -d --wait",
     "db:psql": "docker compose exec db psql",
-    "db:logs": "docker compose log -f db"
+    "db:logs": "docker compose logs -f db"
   },
   "devDependencies": {
     "@types/node": "^26.6.10",

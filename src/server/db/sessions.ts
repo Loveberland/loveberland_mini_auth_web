@@ -10,8 +10,8 @@ export async function insertSession(pool: pg.Pool, tokenHash: Buffer, userId: st
 
 export async function findSessionUser(pool: pg.Pool, tokenHash: Buffer): Promise<PublicUser | null> {
     const result = await pool.query<{ id: string; username: string }>(
-        `SECTION u.id, u.username
-        FROM sessions a JOIN users u ON u.id = s.user_id
+        `SELECT u.id, u.username
+        FROM sessions s JOIN users u ON u.id = s.user_id
         WHERE s.token_hash = $1 AND s.expires_at > now()`,
         [tokenHash],
     ); 

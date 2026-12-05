@@ -3,10 +3,10 @@ import type pg from "pg";
 import type { LoginResponse, MeResponse, RegisterResponse } from "../../shared/api.ts";
 import { parseLoginRequest, parseRegisterRequest } from "../../shared/validation.ts";
 import type { SessionConfig } from "../config.ts";
-import { hashPassword, needsRehash, verifyDummy, verifyPassword } from "../auth/password.ts";
-import { clearedSessionCookie, createSession, currentUser, destroySession, readToken, sessionCookie }
+import { hashPassword, needRehash, verifyDummy, verifyPassword } from "../auth/password.ts";
+import { clearSessionCookie, createSession, currentUser, destroySession, readToken, sessionCookie }
 	from "../auth/session.ts";
-import { findUserByUsername, insertUser, updatePasswordHash } from "../db/users.ts";
+import { findUserByUsername, insertUser, updatePasswordHash } from "../db/user.ts";
 import { readJson } from "../http/body.ts";
 import { HttpError } from "../http/errors.ts";
 import { clientIp, RateLimiter } from "../http/rate-limit.ts";
@@ -72,7 +72,7 @@ function postLogin(pool: pg.Pool, cfg: SessionConfig, limits: Limits): Handler
 		}
 		limits.loginPerUser.reset(userKey);
 
-		if (needsRehash(user.passwordHash)) {
+		if (needRehash(user.passwordHash)) {
 			await updatePasswordHash(pool, user.id, await hashPassword(password));
 		}
 
@@ -94,7 +94,7 @@ function postLogout(pool: pg.Pool, cfg: SessionConfig): Handler
 		if (token !== null) {
 			await destroySession(pool, token);
 		}
-		sendNoContent(res, { "Set-Cookie": clearedSessionCookie(cfg) });
+		sendNoContent(res, { "Set-Cookie": clearSessionCookie(cfg) });
 	};
 }
 

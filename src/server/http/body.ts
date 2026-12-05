@@ -16,7 +16,7 @@ function isJson(contentType: string | undefined): boolean {
 }
 
 function tooLarge(limit: number): HttpError {
-    return new HttpError(413, "payload_too_large", `body must be at most ${limit} bytes`, { Connection: "close" });
+    return new HttpError(413, "payload_too_large", `body must be at most ${limit} bytes`, { headers: { Connection: "close" } });
 }
 
 function parse(chunks: Buffer[], length: number): unknown {
