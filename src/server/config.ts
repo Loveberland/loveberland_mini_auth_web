@@ -51,11 +51,32 @@ function db(): DbConfig {
     return Object.freeze(section) as DbConfig;
 }
 
+function origins(name: string): readonly string[]
+{
+	const list = required(name).split(",").map((s) => s.trim()).filter((s) => s !== "");
+	for (const origin of list) {
+		let canonical: string | null = null;
+		try {
+			canonical = new URL(origin).origin;
+		} catch {
+			canonical = null;
+		}
+		if (canonical !== origin) {
+			throw new Error(`config: ${name} entry "${origin}" is not an origin like http://127.0.0.1:3000`);
+		}
+	}
+	if (list.length === 0) {
+		throw new Error(`config: ${name} must list at least one origin`);
+	}
+	return Object.freeze(list);
+}
+
 export const config: Config = Object.freeze({
     httpHost: required("HTTP_HOST"),
     httpPort: port("HTTP_PORT"),
     db: db(),
     session: session(),
+    allowedOrigins: origins("ALLOWED_ORIGINS"),
 });
 
 export type SessionConfig = {
