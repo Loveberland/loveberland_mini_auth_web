@@ -1,43 +1,71 @@
 import type * as http from "node:http";
-import type { ErrorCode, ErrorResponse } from "../../shared/api.ts";
+import type { ErrorResponse } from "../../shared/api.ts";
+import type { HttpError } from "./errors.ts";
+import { realpathSync } from "node:fs";
 
-export interface HttpErrorExtra {
-	readonly fields?: NonNullable<ErrorResponse["error"]["fields"]>;
-	readonly headers?: Readonly<Record<string, string>>;
+type HeaderMap = Readonly<Record<string, string>>;
+
+export type Json = 
+	| null
+	| boolean 
+	| number
+	| string
+	| readonly Json[]
+	| { readonly [key: string]: Json | undefined };
+
+export type Reply = {
+	readonly status: number;
+	readonly body?: Json;
+	readonly headers?: HeaderMap;
+};
+
+export function json(status: number, body: Json, headers: HeaderMap = {}): Reply {
+	return {
+		status,
+		body,
+		headers,
+	};
 }
 
-export function sendJson(res: http.ServerResponse, status: number, data: unknown, headers: Readonly<Record<string, string>> = {}): void {
-	const body = JSON.stringify(data);
-	if (body === undefined) {
-		throw new TypeError("sendJson: data has no JSON representation (undefined, function or symbol)");
-	}
+export function noContent(headers: HeaderMap = {}): Reply {
+		return {
+			status: 204,
+			headers,
+		};
+}
 
-	for (const [name, value] of Object.entries(headers)) {
-		res.setHeader(name, value);
-	}
-	res.setHeader("Content-Type", "application/json; charset=utf-8");
-	res.setHeader("Content-Length", Buffer.byteLength(body, "utf8"));
-	res.setHeader("Cache-Control", "no-store");
-	res.setHeader("X-Content-Type-Options", "nosniff");
-	res.writeHead(status);
+export function sendJson(res: http.ServerResponse, status: number, data: Json, headers: HeaderMap = {}): void {
+	const body = JSON.stringify(data);
+	res.writeHead(status, {
+		...headers,
+		"Content-Type": "application/json; charset=utf-8",
+		"Content-Length": Buffer.byteLength(body, "utf8"),
+		"Cache-Control": "no-store",
+		"X-Content-Type-Options": "nosniff",
+	});
 	res.end(body);
 }
 
-export function sendError(res: http.ServerResponse, status: number, code: ErrorCode, message: string, extra: HttpErrorExtra = {}): void {
-	const body: ErrorResponse = extra.fields === undefined
-		? { error: { code, message } }
-		: { error: { code, message, fields: extra.fields } };
+export function sendReply(res: http.ServerResponse, reply: Reply): void {
+	if (reply.body === undefined) {
+		res.writeHead(
+			reply.status,
+			{
+				...reply.headers,
+				"Cache-Control": "no-store",
+			}
+		);
+		res.end();
+		return;
+	}
 
-	sendJson(res, status, body, extra.headers);
+	sendJson(res, reply.status, reply.body, reply.headers);
 }
 
-export function sendNoContent(res: http.ServerResponse, headers: Readonly<Record<string, string>> = {}): void {
-	res.writeHead(
-		204,
-		{
-			...headers,
-			"Cach-Control": "no-stored"
-		}
-	);
-	res.end();
+export function sendError(res: http.ServerResponse, error: HttpError): void {
+	const body: ErrorResponse = error.fields === undefined
+		? { error: { code: error.code, message: error.message } }
+		: { error: { code: error.code, message: error.message, fields: error.fields } };
+
+	sendJson(res, error.status, body, error.headers);
 }

@@ -1,128 +1,116 @@
 import type { LoginRequest, RegisterRequest } from "./api.ts";
+import { andThen, err, ok } from "./result.ts";
+import type { Result } from "./result.ts";
 
 export const USERNAME_MIN = 3;
 export const USERNAME_MAX = 32;
 export const PASSWORD_MIN = 8;
 export const PASSWORD_MAX = 128;
 
-const USERNAME_CHARSET = /^[A-Za-z0-9_]+$/;
+const USERNMAE_CHARSET = /^[A-Za-z0-9_]+$/;
 
-export type ParseResult<T> =
-	| { ok: true; value: T }
-	| { ok: false; errors: Partial<Record<keyof T, string>> };
+export type FieldProblems<T> = Partial<Record<keyof T, string>>;
 
-export function validateUsername(username: string): string | null {
+export type ParseResult<T> = Result<T, FieldProblems<T>>;
+
+type Credentials = {
+	username: string;
+	password: string;
+};
+
+export function validateUsername(username: string): Result<string, string> {
 	if (username.length < USERNAME_MIN || username.length > USERNAME_MAX) {
-		return `must be ${USERNAME_MIN} to ${USERNAME_MAX} characters`;
+		return err(`must be ${USERNAME_MIN} to ${USERNAME_MAX} characters`);
 	}
-	if (!USERNAME_CHARSET.test(username)) {
-		return "may contain only letters A-Z, digits and _";
+	if (!USERNMAE_CHARSET.test(username)) {
+		return err("may contain only letter A-Z, digits and _");
 	}
 
-	return null;
+	return ok(username);
 }
 
-export function normalizePassword(password: string): string {
+export function normalizePassword(password: string) {
 	return password.normalize("NFKC");
 }
 
-export function validatePassword(password: string): string | null {
+export function validatePassword(password: string): Result<string, string> {
 	if (!password.isWellFormed()) {
-		return "contains invalid characters";
+		return err("contains invalid characters");
 	}
-	const length = [...password].length;
-	if (length < PASSWORD_MIN) {
-		return `must be at least ${PASSWORD_MIN} characters`;
-	}
-	if (length > PASSWORD_MAX) {
-		return `must be at most ${PASSWORD_MAX} characters`;
+	
+	const normalized = normalizePassword(password);
+	const length = [...normalized].length;
+	if (length < PASSWORD_MIN || length > PASSWORD_MAX) {
+		return err(`must be ${PASSWORD_MIN} to ${PASSWORD_MAX} characters`);
 	}
 
-	return null;
+	return ok(normalized);
 }
 
-function own(record: Record<string, unknown>, name: string): unknown {
-	return Object.hasOwn(record, name) ? record[name] : undefined;
+function isRecord(input: unknown): input is Record<string, unknown> {
+	return typeof input === "object" 
+		&& input !== null 
+		&& !Array.isArray(input);
 }
 
-function typeProblem(value: unknown): string | null {
+function stringField(record: Record<string, unknown>, name: string): Result<string, string> {
+	const value = Object.hasOwn(record, name) ? record[name] : undefined;
 	if (value === undefined) {
-		return "is required";
+		return err("is required");
 	}
 	if (typeof value !== "string") {
-		return "must be a string";
+		return err("must be a string");
 	}
 
-	return null;
+	return ok(value);
 }
 
-export function parseRegisterRequest(input: unknown): ParseResult<RegisterRequest> {
-	if (typeof input !== "object" || input === null || Array.isArray(input)) {
-		return { ok: false, errors: { username: "is required", password: "is required" } };
+function combine(username: Result<string, string>, password: Result<string, string>): ParseResult<Credentials> {
+	if (username.ok && password.ok) {
+		return ok({
+			username: username.value,
+			password: password.value,
+		});
 	}
 
-	const record = input as Record<string, unknown>;
-	const errors: Partial<Record<keyof RegisterRequest, string>> = {};
-	const rawUsername = own(record, "username");
-	const usernameProblem = typeProblem(rawUsername) ?? validateUsername(rawUsername as string);
-	if (usernameProblem !== null) {
-		errors.username = usernameProblem;
+	const problems: FieldProblems<Credentials> = {};
+	if (!username.ok) {
+		problems.username = username.error;
+	}
+	if (!password.ok) {
+		problems.password = password.error;
 	}
 
-	const rawPassword = own(record, "password");
-	let password = "";
-	let passwordProblem = typeProblem(rawPassword);
-	if (passwordProblem === null) {
-		password = normalizePassword(rawPassword as string);
-		passwordProblem = validatePassword(password);
-	}
-	if (passwordProblem !== null) {
-		errors.password = passwordProblem;
-	}
-	if (errors.username !== undefined || errors.password !== undefined) {
-		return { ok: false, errors };
-	}
-
-	return { ok: true, value: { username: rawUsername as string, password } };
+	return err(problems);
 }
 
-export function parseLoginRequest(input: unknown): ParseResult<LoginRequest> {
-	if (typeof input !== "object" || input === null || Array.isArray(input)) {
-		return {
-			ok: false,
-			errors: {
-				username: "is required",
-				password: "is required",
-			}
-		};
+function parseRegisterRequest(input: unknown): ParseResult<RegisterRequest> {
+	if (!isRecord(input)) {
+		return err({
+			username: "is required",
+			password: "is required",
+		});
 	}
 
-	const record = input as Record<string, unknown>;
-	const errors: Partial<Record<keyof LoginRequest, string>> = {};
-	const rawUsername = own(record, "username");
-	const usernameProblem = typeProblem(rawUsername);
-	if (usernameProblem !== null) {
-		errors.username = usernameProblem;
+	return combine(
+		andThen(stringField(input, "username"), validateUsername),
+		andThen(stringField(input, "password"), validatePassword),
+	);
+}
+
+function parseLoginRequest(input: unknown): ParseResult<LoginRequest> {
+	if (!isRecord(input)) {
+		return err({
+			username: "is required",
+			password: "is required",
+		});
 	}
 
-	const rawPassword = own(record, "password");
-	const passwordProblem = typeProblem(rawPassword);
-	if (passwordProblem !== null) {
-		errors.password = passwordProblem;
-	}
-
-	if (errors.username !== undefined || errors.password || undefined) {
-		return {
-			ok: false,
-			errors,
-		};
-	}
-
-	return {
-		ok: true,
-		value: {
-			username: rawUsername as string,
-			password: normalizePassword(rawPassword as string),
-		},
-	};
+	return combine(
+		stringField(input, "username"),
+		andThen(
+			stringField(input, "password"), 
+			(password) => ok(normalizePassword(password))
+		),
+	);
 }
