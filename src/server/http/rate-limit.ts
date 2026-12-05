@@ -15,15 +15,13 @@ export class RateLimiter {
 	readonly #maxKeys: number;
 	readonly #buckets = new Map<string, Bucket>();
 
-	constructor(capacity: number, windowSeconds: number, maxKeys: number)
-	{
+	constructor(capacity: number, windowSeconds: number, maxKeys: number) {
 		this.#capacity = capacity;
 		this.#refillPerMs = capacity / (windowSeconds * 1000);
 		this.#maxKeys = maxKeys;
 	}
 
-	hit(key: string, now: number = Date.now()): RateResult
-	{
+	hit(key: string, now: number = Date.now()): RateResult {
 		const previous = this.#buckets.get(key);
 		const bucket: Bucket = previous === undefined
 			? { tokens: this.#capacity, updatedAt: now }
@@ -50,22 +48,21 @@ export class RateLimiter {
 				}
 			}
 		}
+
 		return result;
 	}
 
-	reset(key: string): void
-	{
+	reset(key: string): void {
 		this.#buckets.delete(key);
 	}
 
-	get size(): number
-	{
+	get size(): number {
 		return this.#buckets.size;
 	}
 }
 
-export function clientIp(req: http.IncomingMessage): string
-{
+export function clientIp(req: http.IncomingMessage): string {
 	const address = req.socket.remoteAddress ?? "unknown";
+
 	return address.startsWith("::ffff:") ? address.slice(7) : address;
 }

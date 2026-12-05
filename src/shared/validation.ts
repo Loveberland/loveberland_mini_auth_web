@@ -7,10 +7,9 @@ export const USERNAME_MAX = 32;
 export const PASSWORD_MIN = 8;
 export const PASSWORD_MAX = 128;
 
-const USERNMAE_CHARSET = /^[A-Za-z0-9_]+$/;
+const USERNAME_CHARSET = /^[A-Za-z0-9_]+$/;
 
 export type FieldProblems<T> = Partial<Record<keyof T, string>>;
-
 export type ParseResult<T> = Result<T, FieldProblems<T>>;
 
 type Credentials = {
@@ -22,14 +21,14 @@ export function validateUsername(username: string): Result<string, string> {
 	if (username.length < USERNAME_MIN || username.length > USERNAME_MAX) {
 		return err(`must be ${USERNAME_MIN} to ${USERNAME_MAX} characters`);
 	}
-	if (!USERNMAE_CHARSET.test(username)) {
-		return err("may contain only letter A-Z, digits and _");
+	if (!USERNAME_CHARSET.test(username)) {
+		return err("may contain only letters A-Z, digits and _");
 	}
 
 	return ok(username);
 }
 
-export function normalizePassword(password: string) {
+export function normalizePassword(password: string): string {
 	return password.normalize("NFKC");
 }
 
@@ -37,20 +36,20 @@ export function validatePassword(password: string): Result<string, string> {
 	if (!password.isWellFormed()) {
 		return err("contains invalid characters");
 	}
-	
 	const normalized = normalizePassword(password);
 	const length = [...normalized].length;
-	if (length < PASSWORD_MIN || length > PASSWORD_MAX) {
-		return err(`must be ${PASSWORD_MIN} to ${PASSWORD_MAX} characters`);
+	if (length < PASSWORD_MIN) {
+		return err(`must be at least ${PASSWORD_MIN} characters`);
+	}
+	if (length > PASSWORD_MAX) {
+		return err(`must be at most ${PASSWORD_MAX} characters`);
 	}
 
 	return ok(normalized);
 }
 
 function isRecord(input: unknown): input is Record<string, unknown> {
-	return typeof input === "object" 
-		&& input !== null 
-		&& !Array.isArray(input);
+	return typeof input === "object" && input !== null && !Array.isArray(input);
 }
 
 function stringField(record: Record<string, unknown>, name: string): Result<string, string> {
@@ -67,12 +66,8 @@ function stringField(record: Record<string, unknown>, name: string): Result<stri
 
 function combine(username: Result<string, string>, password: Result<string, string>): ParseResult<Credentials> {
 	if (username.ok && password.ok) {
-		return ok({
-			username: username.value,
-			password: password.value,
-		});
+		return ok({ username: username.value, password: password.value });
 	}
-
 	const problems: FieldProblems<Credentials> = {};
 	if (!username.ok) {
 		problems.username = username.error;
@@ -84,12 +79,9 @@ function combine(username: Result<string, string>, password: Result<string, stri
 	return err(problems);
 }
 
-function parseRegisterRequest(input: unknown): ParseResult<RegisterRequest> {
+export function parseRegisterRequest(input: unknown): ParseResult<RegisterRequest> {
 	if (!isRecord(input)) {
-		return err({
-			username: "is required",
-			password: "is required",
-		});
+		return err({ username: "is required", password: "is required" });
 	}
 
 	return combine(
@@ -98,19 +90,13 @@ function parseRegisterRequest(input: unknown): ParseResult<RegisterRequest> {
 	);
 }
 
-function parseLoginRequest(input: unknown): ParseResult<LoginRequest> {
+export function parseLoginRequest(input: unknown): ParseResult<LoginRequest> {
 	if (!isRecord(input)) {
-		return err({
-			username: "is required",
-			password: "is required",
-		});
+		return err({ username: "is required", password: "is required" });
 	}
 
 	return combine(
 		stringField(input, "username"),
-		andThen(
-			stringField(input, "password"), 
-			(password) => ok(normalizePassword(password))
-		),
+		andThen(stringField(input, "password"), (password) => ok(normalizePassword(password))),
 	);
 }

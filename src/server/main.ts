@@ -1,15 +1,18 @@
 import * as http from "node:http";
-import { config } from "./config.ts";
+import { attempt } from "../shared/result.ts";
+import { loadConfig } from "./config.ts";
 import { createPool, ping } from "./db/pool.ts";
 import { deleteExpiredSessions } from "./db/sessions.ts";
+import { messageOf } from "./http/errors.ts";
 import { Router } from "./http/router.ts";
 import { serveStatic } from "./http/static.ts";
 import { register as registerAuth } from "./routes/auth.ts";
 import { register as registerHealth } from "./routes/health.ts";
 
-function startupHint(err: unknown): string
-{
-	const code = (err as { code?: unknown } | null)?.code;
+const HOUR_MS = 60 * 60 * 1000;
+
+function startupHint(cause: unknown): string {
+	const code = (cause as { code?: unknown } | null | undefined)?.code;
 	switch (code) {
 	case "ECONNREFUSED":
 		return "nothing is listening there. Start it with: npm run db:up";
@@ -22,16 +25,24 @@ function startupHint(err: unknown): string
 	}
 }
 
+const loaded = loadConfig(process.env);
+if (!loaded.ok) {
+	for (const problem of loaded.error) {
+		console.error(`config: ${problem}`);
+	}
+	console.error("hint: copy .env.example to .env and fill in every value");
+	process.exit(1);
+}
+const config = loaded.value;
+
 const pool = createPool(config.db);
 const target = `${config.db.user}@${config.db.host}:${config.db.port}/${config.db.database}`;
 
-try {
-	await ping(pool);
-} catch (err) {
-	const reason = err instanceof Error ? err.message : String(err);
-	console.error(`cannot reach Postgres as ${target}: ${reason}`);
-	console.error(`hint: ${startupHint(err)}`);
-	await pool.end();
+const reachable = await ping(pool);
+if (!reachable.ok) {
+	console.error(`cannot reach Postgres as ${target}: ${messageOf(reachable.error)}`);
+	console.error(`hint: ${startupHint(reachable.error)}`);
+	await attempt(() => pool.end());
 	process.exit(1);
 }
 console.log(`connected to Postgres as ${target}`);
@@ -40,53 +51,35 @@ const router = new Router(config.allowedOrigins);
 registerHealth(router, pool);
 registerAuth(router, pool, config.session);
 
-const cleanup = setInterval(() => {
-	deleteExpiredSessions(pool).then((n) => {
-		if (n > 0) {
-			console.log(`sessions: removed ${n} expired`);
-		}
-	}, (err: unknown) => {
-		console.error("sessions: cleanup failed:", err instanceof Error ? err.message : String(err));
-	});
-}, 60 * 60 * 1000);
-cleanup.unref();
-
-function pathnameOf(req: http.IncomingMessage): string | null
-{
-	try {
-		return new URL(req.url ?? "/", "http://placeholder").pathname;
-	} catch {
-		return null;
+async function cleanExpiredSessions(): Promise<void> {
+	const removed = await deleteExpiredSessions(pool);
+	if (!removed.ok) {
+		console.error(`sessions: cleanup failed: ${messageOf(removed.error)}`);
+		return;
+	}
+	if (removed.value > 0) {
+		console.log(`sessions: removed ${removed.value} expired`);
 	}
 }
 
-function logAccess(req: http.IncomingMessage, res: http.ServerResponse, pathname: string, started: number): void
-{
+const cleanup = setInterval(() => void cleanExpiredSessions(), HOUR_MS);
+cleanup.unref();
+
+function logAccess(req: http.IncomingMessage, res: http.ServerResponse, pathname: string, started: number): void {
 	const ms = (performance.now() - started).toFixed(1);
 	console.log(`${req.method} ${pathname} ${res.statusCode} ${ms}ms`);
 }
 
-function dispatch(req: http.IncomingMessage, res: http.ServerResponse): void
-{
+function dispatch(req: http.IncomingMessage, res: http.ServerResponse): void {
 	const started = performance.now();
-	const pathname = pathnameOf(req) ?? "(unparseable)";
+	const pathname = URL.parse(req.url ?? "/", "http://placeholder")?.pathname ?? "(unparseable)";
 	res.on("finish", () => logAccess(req, res, pathname, started));
 
 	if (pathname === "/api" || pathname.startsWith("/api/")) {
 		void router.handle(req, res);
 		return;
 	}
-	serveStatic(req, res).catch((err: unknown) => {
-		if (!res.headersSent) {
-			res.writeHead(500, { "Content-Type": "text/plain; charset=utf-8" });
-			res.end("internal server error\n");
-		} else {
-			res.destroy();
-		}
-		if (!(err instanceof Error && err.message.includes("Premature close"))) {
-			console.error(`static ${pathname} failed:`, err instanceof Error ? err.message : String(err));
-		}
-	});
+	void serveStatic(req, res);
 }
 
 const server = http.createServer({
@@ -96,14 +89,24 @@ const server = http.createServer({
 	connectionsCheckingInterval: 1_000,
 }, dispatch);
 
-server.on("error", (err) => {
-	console.error("server error:", err.message);
+server.on("error", (cause) => {
+	console.error("server error:", cause.message);
 	process.exit(1);
 });
 
+async function closePool(): Promise<void> {
+	const closed = await attempt(() => pool.end());
+	if (!closed.ok) {
+		console.error(`shutdown: pool.end failed: ${messageOf(closed.error)}`);
+		process.exit(1);
+	}
+	console.log("shutdown: clean");
+	process.exit(0);
+}
+
 let stopping = false;
-function shutdown(signal: NodeJS.Signals): void
-{
+
+function shutdown(signal: NodeJS.Signals): void {
 	if (stopping) {
 		console.error(`${signal} again: forcing exit`);
 		process.exit(1);
@@ -119,15 +122,7 @@ function shutdown(signal: NodeJS.Signals): void
 	}, 10_000);
 	deadline.unref();
 
-	server.close(() => {
-		pool.end().then(() => {
-			console.log("shutdown: clean");
-			process.exit(0);
-		}, (err: unknown) => {
-			console.error("shutdown: pool.end failed:", err instanceof Error ? err.message : String(err));
-			process.exit(1);
-		});
-	});
+	server.close(() => void closePool());
 }
 process.on("SIGINT", shutdown);
 process.on("SIGTERM", shutdown);

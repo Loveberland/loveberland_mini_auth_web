@@ -1,107 +1,107 @@
+import { err, ok } from "../shared/result.ts";
+import type { Result } from "../shared/result.ts";
+
 export type DbConfig = {
-    readonly host: string;
-    readonly port: number;
-    readonly user: string;
-    readonly password: string;
-    readonly database: string;
+	readonly host: string;
+	readonly port: number;
+	readonly user: string;
+	readonly password: string;
+	readonly database: string;
+};
+
+export type SessionConfig = {
+	readonly cookieName: string;
+	readonly cookieSecure: boolean;
 };
 
 export type Config = {
-    readonly httpHost: string;
-    readonly httpPort: number;
-    readonly db: DbConfig;
-    readonly session: SessionConfig;
-    readonly allowedOrigins: readonly string[];
+	readonly httpHost: string;
+	readonly httpPort: number;
+	readonly db: DbConfig;
+	readonly session: SessionConfig;
+	readonly allowedOrigins: readonly string[];
 };
 
-function required(name: string): string {
-    const value = process.env[name];
-    if (value === undefined || value === "") {
-        throw new Error(`config: ${name} is not set`);
-    }
+type Env = Readonly<Record<string, string | undefined>>;
 
-    return value;
-}
-
-function port(name: string): number {
-    const raw = required(name);
-    if (!/^[0-9]+$/.test(raw)) {
-        throw new Error(`config: ${name} must be a decimal interget, got "${raw}"`);
-    }
-
-    const value = Number(raw);
-    if (value < 1 || value > 65535) {
-        throw new Error(`config: ${name} must be between 1 and 65535, got ${value}`);
-    }
-
-    return value;
-}
-
-function db(): DbConfig {
-    const section = {
-        host: required("PGHOST"),
-        port: port("PGPORT"),
-        user: required("PGUSER"),
-        database: required("PGDATABASE"),
-    };
-    Object.defineProperty(section, "password", {
-        value: required("PGPASSWORD"),
-        enumerable: false,
-    });
-    
-    return Object.freeze(section) as DbConfig;
-}
-
-function origins(name: string): readonly string[]
-{
-	const list = required(name).split(",").map((s) => s.trim()).filter((s) => s !== "");
-	for (const origin of list) {
-		let canonical: string | null = null;
-		try {
-			canonical = new URL(origin).origin;
-		} catch {
-			canonical = null;
-		}
-		if (canonical !== origin) {
-			throw new Error(`config: ${name} entry "${origin}" is not an origin like http://127.0.0.1:3000`);
-		}
+function required(env: Env, name: string): Result<string, string> {
+	const value = env[name];
+	if (value === undefined || value === "") {
+		return err(`${name} is not set`);
 	}
+
+	return ok(value);
+}
+
+function port(env: Env, name: string): Result<number, string> {
+	const raw = required(env, name);
+	if (!raw.ok) {
+		return raw;
+	}
+	const value = Number(raw.value);
+	if (!/^[0-9]{1,5}$/.test(raw.value) || value < 1 || value > 65535) {
+		return err(`${name} must be a port number from 1 to 65535, got "${raw.value}"`);
+	}
+
+	return ok(value);
+}
+
+function flag(env: Env, name: string): Result<boolean, string> {
+	const raw = required(env, name);
+	if (!raw.ok) {
+		return raw;
+	}
+	if (raw.value !== "true" && raw.value !== "false") {
+		return err(`${name} must be "true" or "false", got "${raw.value}"`);
+	}
+
+	return ok(raw.value === "true");
+}
+
+function origins(env: Env, name: string): Result<readonly string[], string> {
+	const raw = required(env, name);
+	if (!raw.ok) {
+		return raw;
+	}
+	const list = raw.value.split(",").map((entry) => entry.trim()).filter((entry) => entry !== "");
 	if (list.length === 0) {
-		throw new Error(`config: ${name} must list at least one origin`);
+		return err(`${name} must list at least one origin`);
 	}
-	return Object.freeze(list);
+	const invalid = list.find((entry) => URL.parse(entry)?.origin !== entry);
+	if (invalid !== undefined) {
+		return err(`${name} entry "${invalid}" is not an origin like http://127.0.0.1:3000`);
+	}
+
+	return ok(Object.freeze(list));
 }
 
-export const config: Config = Object.freeze({
-    httpHost: required("HTTP_HOST"),
-    httpPort: port("HTTP_PORT"),
-    db: db(),
-    session: session(),
-    allowedOrigins: origins("ALLOWED_ORIGINS"),
-});
+export function loadConfig(env: Env): Result<Config, string[]> {
+	const httpHost = required(env, "HTTP_HOST");
+	const httpPort = port(env, "HTTP_PORT");
+	const dbHost = required(env, "PGHOST");
+	const dbPort = port(env, "PGPORT");
+	const dbUser = required(env, "PGUSER");
+	const dbPassword = required(env, "PGPASSWORD");
+	const dbName = required(env, "PGDATABASE");
+	const cookieSecure = flag(env, "COOKIE_SECURE");
+	const allowedOrigins = origins(env, "ALLOWED_ORIGINS");
+	if (!httpHost.ok || !httpPort.ok || !dbHost.ok || !dbPort.ok || !dbUser.ok
+		|| !dbPassword.ok || !dbName.ok || !cookieSecure.ok || !allowedOrigins.ok) {
+		const all = [httpHost, httpPort, dbHost, dbPort, dbUser, dbPassword, dbName, cookieSecure, allowedOrigins];
+		return err(all.flatMap((result) => result.ok ? [] : [result.error]));
+	}
 
-export type SessionConfig = {
-    readonly cookieName: string;
-    readonly cookieSecure: boolean;
-};
+	const db = { host: dbHost.value, port: dbPort.value, user: dbUser.value, database: dbName.value };
+	Object.defineProperty(db, "password", { value: dbPassword.value, enumerable: false });
 
-function session(): SessionConfig {
-    const cookieSecure = flag("COOKIE_SECURE");
-
-    return Object.freeze({
-        cookieName: cookieSecure ? "__Host-sid" : "sid",
-        cookieSecure,
-    });
-}
-
-function flag(name: string): boolean {
-    const raw = required(name);
-    if (raw === "true") {
-        return true;
-    }
-    if (raw === "false") {
-        return false;
-    }
-
-    throw new Error(`config: ${name} must be "true" or "false", got "${raw}"`);
+	return ok(Object.freeze({
+		httpHost: httpHost.value,
+		httpPort: httpPort.value,
+		db: Object.freeze(db) as DbConfig,
+		session: Object.freeze({
+			cookieName: cookieSecure.value ? "__Host-sid" : "sid",
+			cookieSecure: cookieSecure.value,
+		}),
+		allowedOrigins: allowedOrigins.value,
+	}));
 }

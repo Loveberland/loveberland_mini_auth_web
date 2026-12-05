@@ -1,6 +1,7 @@
 import * as crypto from "node:crypto";
-import { hasUncaughtExceptionCaptureCallback } from "node:process";
 import * as util from "node:util";
+import { attempt, err, ok } from "../../shared/result.ts";
+import type { Result } from "../../shared/result.ts";
 
 const argon2 = util.promisify(crypto.argon2);
 
@@ -17,80 +18,94 @@ const MAX_PARALLELISM = 8;
 const PHC = /^\$argon2id\$v=19\$m=([0-9]{1,10}),t=([0-9]{1,10}),p=([0-9]{1,3})\$([A-Za-z0-9+/]{11,88})\$([A-Za-z0-9+/]{22,88})$/;
 
 type StoredHash = {
-    memory: number;
-    passes: number;
-    parallelism: number;
-    salt: Buffer;
-    tag: Buffer;
+	readonly memory: number;
+	readonly passes: number;
+	readonly parallelism: number;
+	readonly salt: Buffer;
+	readonly tag: Buffer;
 };
 
 function encode(bytes: Buffer): string {
-    return bytes.toString("base64").replace(/=+$/, "");
+	return bytes.toString("base64").replace(/=+$/, "");
 }
 
-function parse(phc: string): StoredHash {
-    const match = PHC.exec(phc);
-    if (match === null) {
-        throw new Error("error");
-    }
-
-    const memory = Number(match[1] ?? "");
-    const passes = Number(match[2] ?? "");
-    const parallelism = Number(match[3] ?? "");
-    if (parallelism < 1 || parallelism > MAX_PARALLELISM
-        || passes < 1 || passes > MAX_PASSES
-        || memory < 8 * parallelism || memory > MAX_MEMORY_KIB) {
-        throw new Error(`stored password hash has out-of-bounds parameters m = ${memory}, t = ${passes}, p = ${parallelism}`);
-    }
-
-    return {
-        memory,
-        passes,
-        parallelism,
-        salt: Buffer.from(match[4] ?? "", "base64"),
-        tag: Buffer.from(match[5] ?? "", "base64"),
-    };
+function format(salt: Buffer, tag: Buffer): string {
+	return `$argon2id$v=19$m=${MEMORY_KIB},t=${PASSES},p=${PARALLELISM}$${encode(salt)}$${encode(tag)}`;
 }
 
-export async function hashPassword(password: string): Promise<string> {
-    const salt = crypto.randomBytes(SALT_BYTES);
-    const tag = await argon2("argon2id", {
-        message: password,
-        nonce: salt,
-        parallelism: PARALLELISM,
-        tagLength: TAG_BYTES,
-        memory: MEMORY_KIB,
-        passes: PASSES,
-    });
+function parse(phc: string): Result<StoredHash, string> {
+	const match = PHC.exec(phc);
+	if (match === null) {
+		return err("stored password hash is not an argon2id PHC string");
+	}
+	const memory = Number(match[1] ?? "");
+	const passes = Number(match[2] ?? "");
+	const parallelism = Number(match[3] ?? "");
+	if (parallelism < 1 || parallelism > MAX_PARALLELISM
+		|| passes < 1 || passes > MAX_PASSES
+		|| memory < 8 * parallelism || memory > MAX_MEMORY_KIB) {
+		return err(`stored password hash has out-of-bounds parameters m=${memory}, t=${passes}, p=${parallelism}`);
+	}
 
-    return `$argon2id$v=19$m=${MEMORY_KIB},t=${PASSES},p=${PARALLELISM}$${encode(salt)}$${encode(tag)}`;
+	return ok({
+		memory,
+		passes,
+		parallelism,
+		salt: Buffer.from(match[4] ?? "", "base64"),
+		tag: Buffer.from(match[5] ?? "", "base64"),
+	});
 }
 
-export async function verifyPassword(password: string, phc: string): Promise<boolean> {
-    const stored = parse(phc);
-    const tag = await argon2("argon2id", {
-        message: password,
-        nonce: stored.salt,
-        parallelism: stored.parallelism,
-        tagLength: stored.tag.length,
-        memory: stored.memory,
-        passes: stored.passes,
-    });
+export async function hashPassword(password: string): Promise<Result<string, unknown>> {
+	const salt = crypto.randomBytes(SALT_BYTES);
+	const tag = await attempt(() => argon2("argon2id", {
+		message: password,
+		nonce: salt,
+		parallelism: PARALLELISM,
+		tagLength: TAG_BYTES,
+		memory: MEMORY_KIB,
+		passes: PASSES,
+	}));
+	if (!tag.ok) {
+		return tag;
+	}
 
-    return tag.length === stored.tag.length && crypto.timingSafeEqual(tag, stored.tag);
+	return ok(format(salt, tag.value));
+}
+
+export async function verifyPassword(password: string, phc: string): Promise<Result<boolean, unknown>> {
+	const stored = parse(phc);
+	if (!stored.ok) {
+		return stored;
+	}
+	const { memory, passes, parallelism, salt, tag } = stored.value;
+	const computed = await attempt(() => argon2("argon2id", {
+		message: password,
+		nonce: salt,
+		parallelism,
+		tagLength: tag.length,
+		memory,
+		passes,
+	}));
+	if (!computed.ok) {
+		return computed;
+	}
+
+	return ok(computed.value.length === tag.length && crypto.timingSafeEqual(computed.value, tag));
 }
 
 export function needRehash(phc: string): boolean {
-    const stored = parse(phc);
+	const stored = parse(phc);
+	if (!stored.ok) {
+		return true;
+	}
+	const { memory, passes, parallelism, tag } = stored.value;
 
-    return stored.memory !== MEMORY_KIB || stored.passes !== PASSES
-        || stored.parallelism !== PARALLELISM || stored.tag.length !== TAG_BYTES;
+	return memory !== MEMORY_KIB || passes !== PASSES || parallelism !== PARALLELISM || tag.length !== TAG_BYTES;
 }
 
-const DUMMY_HASH = await hashPassword(crypto.randomBytes(32).toString("base64url"));
+const DUMMY_HASH = format(crypto.randomBytes(SALT_BYTES), crypto.randomBytes(TAG_BYTES));
 
-export async function verifyDummy(password: string): Promise<false> {
-    await verifyPassword(password, DUMMY_HASH);
-
-    return false;
+export async function verifyDummy(password: string): Promise<void> {
+	await verifyPassword(password, DUMMY_HASH);
 }
