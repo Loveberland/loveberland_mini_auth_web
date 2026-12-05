@@ -8,7 +8,9 @@ export type ErrorCode =
     | "username_taken"
     | "not_found"
     | "method_not_allowed"
-    | "internal";
+    | "internal"
+    | "invalid_credentials"
+    | "unauthenticated";
 
 export type FieldErrors = Readonly<Partial<Record<string, string>>>;
 
@@ -35,5 +37,18 @@ export type RegisterRequest = {
 };
 
 export type RegisterResponse = {
+    user: PublicUser;
+};
+
+export type LoginRequest = {
+    username: string;
+    password: string;
+};
+
+export type LoginResponse = {
+    user: PublicUser;
+};
+
+export type MeResponse = {
     user: PublicUser;
 };

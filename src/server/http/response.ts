@@ -30,3 +30,14 @@ export function sendError(res: http.ServerResponse, status: number, code: ErrorC
 
 	sendJson(res, status, body, extra.headers);
 }
+
+export function sendNoContent(res: http.ServerResponse, headers: Readonly<Record<string, string>> = {}): void {
+	res.writeHead(
+		204,
+		{
+			...headers,
+			"Cach-Control": "no-stored"
+		}
+	);
+	res.end();
+}

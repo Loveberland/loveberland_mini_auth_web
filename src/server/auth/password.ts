@@ -1,4 +1,5 @@
 import * as crypto from "node:crypto";
+import { hasUncaughtExceptionCaptureCallback } from "node:process";
 import * as util from "node:util";
 
 const argon2 = util.promisify(crypto.argon2);
@@ -77,4 +78,19 @@ export async function verifyPassword(password: string, phc: string): Promise<boo
     });
 
     return tag.length === stored.tag.length && crypto.timingSafeEqual(tag, stored.tag);
+}
+
+export function needRehash(phc: string): boolean {
+    const stored = parse(phc);
+
+    return stored.memory !== MEMORY_KIB || stored.passes !== PASSES
+        || stored.parallelism !== PARALLELISM || stored.tag.length !== TAG_BYTES;
+}
+
+const DUMMY_HASH = await hashPassword(crypto.randomBytes(32).toString("base64url"));
+
+export async function verifyDummy(password: string): Promise<false> {
+    await verifyPassword(password, DUMMY_HASH);
+
+    return false;
 }

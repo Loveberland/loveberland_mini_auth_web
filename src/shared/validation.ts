@@ -1,4 +1,4 @@
-import type { RegisterRequest } from "./api.ts";
+import type { LoginRequest, RegisterRequest } from "./api.ts";
 
 export const USERNAME_MIN = 3;
 export const USERNAME_MAX = 32;
@@ -84,4 +84,45 @@ export function parseRegisterRequest(input: unknown): ParseResult<RegisterReques
 	}
 
 	return { ok: true, value: { username: rawUsername as string, password } };
+}
+
+export function parseLoginRequest(input: unknown): ParseResult<LoginRequest> {
+	if (typeof input !== "object" || input === null || Array.isArray(input)) {
+		return {
+			ok: false,
+			errors: {
+				username: "is required",
+				password: "is required",
+			}
+		};
+	}
+
+	const record = input as Record<string, unknown>;
+	const errors: Partial<Record<keyof LoginRequest, string>> = {};
+	const rawUsername = own(record, "username");
+	const usernameProblem = typeProblem(rawUsername);
+	if (usernameProblem !== null) {
+		errors.username = usernameProblem;
+	}
+
+	const rawPassword = own(record, "password");
+	const passwordProblem = typeProblem(rawPassword);
+	if (passwordProblem !== null) {
+		errors.password = passwordProblem;
+	}
+
+	if (errors.username !== undefined || errors.password || undefined) {
+		return {
+			ok: false,
+			errors,
+		};
+	}
+
+	return {
+		ok: true,
+		value: {
+			username: rawUsername as string,
+			password: normalizePassword(rawPassword as string),
+		},
+	};
 }

@@ -44,3 +44,7 @@ export async function findUserByUsername(pool: pg.Pool, username: string): Promi
     
     return { id: row.id, username: row.username, passwordHash: row.password_hash };
 }
+
+export async function updatePasswordHash(pool: pg.Pool, userId: string, passwordHash: string): Promise<void> {
+    await pool.query("UPDATE users SET password_hash = $1 WHERE id = $2", [passwordHash, userId]);
+}
