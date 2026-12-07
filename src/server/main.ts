@@ -16,7 +16,7 @@ if (!loaded.ok) {
 	for (const problem of loaded.error) {
 		console.error(`config: ${problem}`);
 	}
-	console.error("hint: copy .env.example to .env and fill in every value");
+	
 	process.exit(1);
 }
 const config = loaded.value;
