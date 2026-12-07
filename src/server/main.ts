@@ -11,20 +11,6 @@ import { register as registerHealth } from "./routes/health.ts";
 
 const HOUR_MS = 60 * 60 * 1000;
 
-function startupHint(cause: unknown): string {
-	const code = (cause as { code?: unknown } | null | undefined)?.code;
-	switch (code) {
-	case "ECONNREFUSED":
-		return "nothing is listening there. Start it with: npm run db:up";
-	case "28P01":
-		return "wrong password. POSTGRES_PASSWORD only applies on first boot: fix .env, or npm run db:reset (deletes data)";
-	case "3D000":
-		return "that database does not exist. Check PGDATABASE, or npm run db:reset (deletes data)";
-	default:
-		return "check that the container is healthy: docker compose ps";
-	}
-}
-
 const loaded = loadConfig(process.env);
 if (!loaded.ok) {
 	for (const problem of loaded.error) {
@@ -41,7 +27,6 @@ const target = `${config.db.user}@${config.db.host}:${config.db.port}/${config.d
 const reachable = await ping(pool);
 if (!reachable.ok) {
 	console.error(`cannot reach Postgres as ${target}: ${messageOf(reachable.error)}`);
-	console.error(`hint: ${startupHint(reachable.error)}`);
 	await attempt(() => pool.end());
 	process.exit(1);
 }
