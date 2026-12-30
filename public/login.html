@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta
+			name="viewport"
+			content="width=device-width, initial-scale=1"
+		/>
+		<meta name="theme-color" content="#8be9fe" />
+		<title>Log in to Loveberland</title>
+		<link rel="icon" href="/favicon.svg" />
+		<link
+			rel="preload"
+			href="/fonts/departure-mono.woff2"
+			as="font"
+			type="font/woff2"
+			crossorigin
+		/>
+		<link rel="stylesheet" href="/assets/client/style.css" />
+		<link rel="modulepreload" href="/assets/client/form.js" />
+		<link rel="modulepreload" href="/assets/shared/result.js" />
+		<script type="module" src="/assets/client/login.js"></script>
+	</head>
+	<body
+		class="bg-screen font-mono text-[1.03125rem]/6 text-ink md:text-[1.375rem]/7"
+	>
+		<main
+			class="p-[0.5lh] pt-[12svh] md:p-[1lh] md:pt-[calc(50svh-4lh)]"
+		>
+			<form id="login" method="post">
+				<fieldset class="box">
+					<legend
+						class="bg-ink px-[1ch] text-screen"
+					>
+						<h1>Log in</h1>
+					</legend>
+					<noscript>
+						<p
+							class="mb-[0.5lh] bg-alert px-[1ch]"
+						>
+							This page needs
+							JavaScript.
+						</p>
+					</noscript>
+					<p
+						id="created"
+						class="mb-[0.5lh] hidden target:block"
+					>
+						Account created. Log in to
+						continue.
+					</p>
+					<div
+						class="grid grid-cols-[1fr_auto] items-center gap-x-[2ch] gap-y-[0.5lh] md:grid-cols-[8ch_1fr_auto]"
+					>
+						<label
+							for="username"
+							class="col-span-2 md:col-span-1"
+						>
+							Username
+						</label>
+						<input
+							id="username"
+							name="username"
+							autocomplete="username"
+							autocapitalize="none"
+							spellcheck="false"
+							required
+							autofocus
+							class="field col-span-2"
+						/>
+						<label
+							for="password"
+							class="col-span-2 md:col-span-1"
+						>
+							Password
+						</label>
+						<input
+							id="password"
+							name="password"
+							type="password"
+							autocomplete="current-password"
+							autocapitalize="none"
+							spellcheck="false"
+							required
+							class="field"
+						/>
+						<button
+							id="show"
+							type="button"
+							aria-label="Show password"
+							aria-keyshortcuts="F2"
+							class="action"
+						>
+							[ Show ]
+						</button>
+					</div>
+					<div
+						class="my-[0.5lh] min-h-[2lh] md:min-h-[1lh]"
+					>
+						<p
+							role="alert"
+							class="alert"
+						></p>
+					</div>
+					<div
+						class="flex flex-wrap gap-x-[4ch] gap-y-[0.5lh]"
+					>
+						<button class="action">
+							[ Log in ]
+						</button>
+						<a
+							href="/register.html"
+							class="action underline underline-offset-4"
+						>
+							Create an account
+						</a>
+					</div>
+				</fieldset>
+			</form>
+
+			<form id="account" method="post" hidden>
+				<fieldset class="box">
+					<legend
+						class="bg-ink px-[1ch] text-screen"
+					>
+						<h1>Your account</h1>
+					</legend>
+					<p
+						id="who"
+						tabindex="-1"
+						class="wrap-anywhere outline-none"
+					></p>
+					<div
+						class="my-[0.5lh] min-h-[2lh] md:min-h-[1lh]"
+					>
+						<p
+							role="alert"
+							class="alert"
+						></p>
+					</div>
+					<button class="action">
+						[ Log out ]
+					</button>
+				</fieldset>
+			</form>
+		</main>
+	</body>
+</html>
