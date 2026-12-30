@@ -8,9 +8,10 @@
     "node": ">=26"
   },
   "scripts": {
-    "build": "tsc -b",
+    "build": "tsc -b && tailwindcss -i src/client/style.css -o dist/client/style.css --minify",
     "clean": "tsc -b --clean",
     "dev:types": "tsc -b --watch",
+    "dev:css": "tailwindcss -i src/client/style.css -o dist/client/style.css --watch",
     "dev:server": "node --env-file=.env --watch src/server/main.ts",
     "start": "node --env-file=.env dist/server/main.js",
     "db:up": "docker compose up -d --wait",
@@ -20,8 +21,10 @@
     "db:logs": "docker compose logs -f db"
   },
   "devDependencies": {
+    "@tailwindcss/cli": "^4.3.5",
     "@types/node": "^26.6.10",
     "@types/pg": "^8.23.1",
+    "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2"
   },
   "dependencies": {

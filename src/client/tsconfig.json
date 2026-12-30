@@ -1,0 +1,12 @@
+{
+	"extends": "../../tsconfig.base.json",
+	"compilerOptions": {
+		"module": "nodenext",
+		"lib": ["es2025", "dom"],
+		"types": [],
+		"outDir": "../../dist/client"
+	},
+	"references": [
+		{ "path": "../shared" }
+	]
+}

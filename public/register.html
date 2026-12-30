@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta
+			name="viewport"
+			content="width=device-width, initial-scale=1"
+		/>
+		<meta name="theme-color" content="#8be9fe" />
+		<title>Create a Loveberland account</title>
+		<link rel="icon" href="/favicon.svg" />
+		<link
+			rel="preload"
+			href="/fonts/departure-mono.woff2"
+			as="font"
+			type="font/woff2"
+			crossorigin
+		/>
+		<link rel="stylesheet" href="/assets/client/style.css" />
+		<link rel="modulepreload" href="/assets/client/form.js" />
+		<link rel="modulepreload" href="/assets/shared/result.js" />
+		<link rel="modulepreload" href="/assets/shared/validation.js" />
+		<script type="module" src="/assets/client/register.js"></script>
+	</head>
+	<body
+		class="bg-screen font-mono text-[1.03125rem]/6 text-ink md:text-[1.375rem]/7"
+	>
+		<main
+			class="p-[0.5lh] pt-[12svh] md:p-[1lh] md:pt-[calc(50svh-4lh)]"
+		>
+			<form id="register" method="post" novalidate>
+				<fieldset class="box">
+					<legend
+						class="bg-ink px-[1ch] text-screen"
+					>
+						<h1>Create an account</h1>
+					</legend>
+					<noscript>
+						<p
+							class="mb-[0.5lh] bg-alert px-[1ch]"
+						>
+							This page needs
+							JavaScript.
+						</p>
+					</noscript>
+					<div
+						class="grid grid-cols-[1fr_auto] items-center gap-x-[2ch] gap-y-[0.5lh] md:grid-cols-[8ch_1fr_auto]"
+					>
+						<label
+							for="username"
+							class="col-span-2 md:col-span-1"
+						>
+							Username
+						</label>
+						<input
+							id="username"
+							name="username"
+							autocomplete="username"
+							autocapitalize="none"
+							spellcheck="false"
+							aria-describedby="rules"
+							required
+							autofocus
+							class="field col-span-2"
+						/>
+						<label
+							for="password"
+							class="col-span-2 md:col-span-1"
+						>
+							Password
+						</label>
+						<input
+							id="password"
+							name="password"
+							type="password"
+							autocomplete="new-password"
+							autocapitalize="none"
+							spellcheck="false"
+							aria-describedby="rules"
+							required
+							class="field"
+						/>
+						<button
+							id="show"
+							type="button"
+							aria-label="Show password"
+							aria-keyshortcuts="F2"
+							class="action"
+						>
+							[ Show ]
+						</button>
+					</div>
+					<div
+						class="my-[0.5lh] min-h-[2lh] md:min-h-[1lh]"
+					>
+						<p
+							role="alert"
+							class="alert"
+						></p>
+					</div>
+					<div
+						class="flex flex-wrap gap-x-[4ch] gap-y-[0.5lh]"
+					>
+						<button class="action">
+							[ Create account ]
+						</button>
+						<a
+							href="/login.html"
+							class="action underline underline-offset-4"
+						>
+							Log in instead
+						</a>
+					</div>
+				</fieldset>
+			</form>
+
+			<dialog
+				aria-labelledby="mistake"
+				aria-describedby="rules"
+				class="m-auto overflow-visible bg-transparent text-ink backdrop:bg-screen/75"
+			>
+				<form method="dialog">
+					<fieldset class="box">
+						<legend
+							class="bg-ink px-[1ch] text-screen"
+						>
+							<h2 id="mistake"></h2>
+						</legend>
+						<div
+							id="rules"
+							class="mb-[0.5lh]"
+						>
+							<p
+								data-field="username"
+								class="px-[1ch]"
+							>
+								Username: 3 to
+								32 letters,
+								digits or&nbsp;_
+							</p>
+							<p
+								data-field="password"
+								class="px-[1ch]"
+							>
+								Password: 8 to
+								128 characters
+							</p>
+							<p class="px-[1ch]">
+								A lost password
+								cannot be reset.
+							</p>
+						</div>
+						<button class="action">
+							[ OK ]
+						</button>
+					</fieldset>
+				</form>
+			</dialog>
+		</main>
+	</body>
+</html>

@@ -1,0 +1,69 @@
+@import "tailwindcss" source(none);
+@source "../../public/*.html";
+
+@font-face {
+	font-family: "Departure Mono";
+	src: url("/fonts/departure-mono.woff2") format("woff2");
+}
+
+@theme {
+	--color-*: initial;
+	--color-screen: #8be9fe;
+	--color-paper: #f8f8f2;
+	--color-ink: #000;
+	--color-alert: #ff5555;
+	--font-mono: "Departure Mono", monospace;
+}
+
+@layer base {
+	::selection {
+		@apply bg-ink text-screen;
+	}
+}
+
+@layer components {
+	.box {
+		@apply mx-auto max-w-[60ch] border-4 border-transparent bg-paper px-[1ch] pt-[0.5lh] pb-[1lh] md:px-[2ch];
+
+		/* The black sheet behind it. High-contrast mode drops shadows but draws the clear border. */
+		box-shadow: 0.25lh 0.25lh var(--color-ink);
+		@variant md {
+			box-shadow: 0.5lh 0.5lh var(--color-ink);
+		}
+	}
+
+	/* Things you can press. The one you are on turns dark, like a terminal menu. */
+	.action {
+		@apply inline-block cursor-pointer hover:bg-ink hover:text-screen focus-visible:bg-ink focus-visible:text-screen focus-visible:outline-hidden pointer-coarse:leading-[2lh];
+	}
+
+	.field {
+		--paper: var(--color-paper);
+		--text: var(--color-ink);
+		@apply h-[1lh] w-full min-w-0 border-b-2 border-ink bg-(--paper) px-[1ch] focus-visible:outline-hidden pointer-coarse:leading-[2lh];
+		caret-color: var(--text);
+		caret-shape: block;
+
+		/* Painted a second time because browsers force their own background on saved logins. */
+		box-shadow: inset 0 0 0 1lh var(--paper);
+		-webkit-text-fill-color: var(--text);
+
+		&:focus-visible {
+			--paper: var(--color-ink);
+			--text: var(--color-screen);
+		}
+
+		&::selection {
+			@apply bg-screen/30;
+		}
+
+		/* Edge adds its own eye button next to [ Show ]. */
+		&::-ms-reveal {
+			display: none;
+		}
+	}
+
+	.alert {
+		@apply bg-alert px-[1ch] whitespace-pre-line empty:bg-transparent;
+	}
+}
